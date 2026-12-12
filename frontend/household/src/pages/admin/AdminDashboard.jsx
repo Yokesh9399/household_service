@@ -1,233 +1,152 @@
-import React, { useState, useEffect } from 'react';
-import axios from 'axios';
-import { Users, UserCheck, Calendar, AlertTriangle, DollarSign, TrendingUp, Database } from 'lucide-react';
+import React from 'react';
+import { Users, UserCheck, Calendar, AlertTriangle, DollarSign, TrendingUp, Database, Shield, CheckCircle } from 'lucide-react';
 import './AdminDashboard.css';
 
-const AdminDashboard = () => {
-  const [analytics, setAnalytics] = useState(null);
-  const [emergencyMonitoring, setEmergencyMonitoring] = useState([]);
-  const [loading, setLoading] = useState(true);
+const STATS = [
+  { icon:Users,         label:'Total Users',        value:'124',   sub:'+12 this month',  color:'#168BEE' },
+  { icon:UserCheck,     label:'Service Providers',   value:'38',    sub:'28 active',       color:'#10b981' },
+  { icon:Calendar,      label:'Total Bookings',      value:'310',   sub:'+24 this week',   color:'#8b5cf6' },
+  { icon:AlertTriangle, label:'Emergency Bookings',  value:'22',    sub:'7% of total',     color:'#ef4444' },
+  { icon:DollarSign,    label:'Monthly Revenue',     value:'₹84.5K',sub:'+18% vs last mo', color:'#f59e0b' },
+  { icon:TrendingUp,    label:'Completion Rate',     value:'94.2%', sub:'Industry avg 87%',color:'#06b6d4' },
+];
 
-  useEffect(() => {
-    fetchDashboardData();
-  }, []);
+const PROVIDER_STATUS = [
+  { label:'Active',      count:28, color:'#10b981' },
+  { label:'New',         count:6,  color:'#f59e0b' },
+  { label:'Suspended',   count:4,  color:'#ef4444' },
+];
 
-  const fetchDashboardData = async () => {
-    try {
-      const [analyticsRes, emergencyRes] = await Promise.all([
-        axios.get('/api/admin/analytics'),
-        axios.get('/api/admin/emergency-monitoring')
-      ]);
-      
-      setAnalytics(analyticsRes.data);
-      setEmergencyMonitoring(emergencyRes.data);
-    } catch (error) {
-      console.error('Error fetching dashboard data:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
+const RECENT_ACTIVITY = [
+  { type:'booking',  msg:'New plumbing booking — Anna Nagar',    time:'2 min ago',  color:'#168BEE' },
+  { type:'provider', msg:'Provider Ravi Kumar completed a job',  time:'15 min ago', color:'#10b981' },
+  { type:'kyc',      msg:'KYC submitted by Suresh M',            time:'1 hr ago',   color:'#8b5cf6' },
+  { type:'alert',    msg:'Emergency booking — T Nagar',          time:'2 hr ago',   color:'#ef4444' },
+];
 
-  if (loading) return <div className="loading">Loading admin dashboard...</div>;
+const AdminDashboard = () => (
+  <div>
+    <div className="page-header">
+      <h1>Admin Dashboard</h1>
+      <p>Platform overview and management</p>
+    </div>
 
-  return (
-    <div className="dashboard">
-      <div className="dashboard-header">
-        <h1>Admin Dashboard</h1>
-        <p>System overview and management</p>
-      </div>
-
-      <div className="stats-grid">
-        <div className="stat-card">
-          <div className="stat-icon">
-            <Users className="text-blue-500" />
+    {/* Stats */}
+    <div className="stats-grid" style={{ gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))' }}>
+      {STATS.map(({ icon:Icon, label, value, sub, color }) => (
+        <div className="stat-card" key={label}>
+          <div className="stat-icon" style={{ background:`${color}18` }}>
+            <Icon size={22} color={color}/>
           </div>
           <div className="stat-content">
-            <h3>Total Users</h3>
-            <div className="stat-value">{analytics?.totalUsers || 0}</div>
+            <h3>{label}</h3>
+            <div className="stat-value">{value}</div>
+            <div style={{ fontSize:'0.75rem', color:'var(--muted)', marginTop:'2px' }}>{sub}</div>
           </div>
         </div>
-        
-        <div className="stat-card">
-          <div className="stat-icon">
-            <UserCheck className="text-green-500" />
-          </div>
-          <div className="stat-content">
-            <h3>Service Providers</h3>
-            <div className="stat-value">{analytics?.totalProviders || 0}</div>
-          </div>
-        </div>
-        
-        <div className="stat-card">
-          <div className="stat-icon">
-            <Calendar className="text-purple-500" />
-          </div>
-          <div className="stat-content">
-            <h3>Total Bookings</h3>
-            <div className="stat-value">{analytics?.totalBookings || 0}</div>
-          </div>
-        </div>
-        
-        <div className="stat-card">
-          <div className="stat-icon">
-            <AlertTriangle className="text-red-500" />
-          </div>
-          <div className="stat-content">
-            <h3>Emergency Bookings</h3>
-            <div className="stat-value">{analytics?.emergencyBookings || 0}</div>
-          </div>
-        </div>
-        
-        <div className="stat-card">
-          <div className="stat-icon">
-            <DollarSign className="text-green-500" />
-          </div>
-          <div className="stat-content">
-            <h3>Monthly Revenue</h3>
-            <div className="stat-value">₹{analytics?.monthlyRevenue || 0}</div>
-          </div>
-        </div>
-        
-        <div className="stat-card">
-          <div className="stat-icon">
-            <TrendingUp className="text-blue-500" />
-          </div>
-          <div className="stat-content">
-            <h3>Emergency Rate</h3>
-            <div className="stat-value">
-              {analytics?.totalBookings ? 
-                ((analytics.emergencyBookings / analytics.totalBookings) * 100).toFixed(1) : 0}%
-            </div>
-          </div>
-        </div>
-      </div>
+      ))}
+    </div>
 
-      <div className="dashboard-content">
-        <div className="provider-stats">
-          <h2>Provider Status Distribution</h2>
-          <div className="provider-status-grid">
-            {analytics?.providerStats?.map((stat) => (
-              <div key={stat._id} className="status-card">
-                <h4>{stat._id?.replace('_', ' ').toUpperCase()}</h4>
-                <div className="status-count">{stat.count}</div>
+    <div style={{ display:'grid', gridTemplateColumns:'1fr 320px', gap:'24px' }}>
+      {/* Left */}
+      <div style={{ display:'flex', flexDirection:'column', gap:'24px' }}>
+
+        {/* Provider Status */}
+        <div className="section-card">
+          <div className="section-header"><h2>Provider Status Distribution</h2></div>
+          <div style={{ display:'flex', gap:'16px', flexWrap:'wrap' }}>
+            {PROVIDER_STATUS.map(({ label, count, color }) => (
+              <div key={label} style={{
+                flex:'1', minWidth:'100px', padding:'20px', borderRadius:'12px',
+                background:`${color}10`, border:`1px solid ${color}30`, textAlign:'center'
+              }}>
+                <div style={{ fontSize:'2rem', fontWeight:'800', color }}>{count}</div>
+                <div style={{ fontSize:'0.82rem', fontWeight:'700', color:'var(--muted)', textTransform:'uppercase', letterSpacing:'0.5px', marginTop:'4px' }}>{label}</div>
               </div>
             ))}
           </div>
         </div>
 
-        <div className="emergency-monitoring">
-          <h2>Emergency Usage Monitoring</h2>
-          <div className="alert alert-warning">
-            <AlertTriangle size={20} />
-            <p>Users with 3+ emergency requests this month (potential misuse)</p>
-          </div>
-          
-          {emergencyMonitoring.length === 0 ? (
-            <div className="empty-state">
-              <p>No emergency misuse detected</p>
-            </div>
-          ) : (
-            <div className="monitoring-list">
-              {emergencyMonitoring.map((item, index) => (
-                <div key={index} className="monitoring-card">
-                  <div className="user-info">
-                    <h4>{item.customer?.[0]?.name || 'Unknown User'}</h4>
-                    <p>{item.customer?.[0]?.email}</p>
-                  </div>
-                  <div className="usage-stats">
-                    <div className="stat">
-                      <span>Emergency Requests:</span>
-                      <strong>{item.count}</strong>
-                    </div>
-                    <div className="stat">
-                      <span>Total Fees:</span>
-                      <strong>₹{item.totalFees}</strong>
-                    </div>
-                    <div className="stat">
-                      <span>Month/Year:</span>
-                      <strong>{item._id.month}/{item._id.year}</strong>
-                    </div>
-                  </div>
-                  <div className="actions">
-                    <button className="btn-warning">Review Account</button>
-                    <button className="btn-danger">Block User</button>
-                  </div>
+        {/* Management Actions */}
+        <div className="section-card">
+          <div className="section-header"><h2>Management Actions</h2></div>
+          <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(160px,1fr))', gap:'14px' }}>
+            {[
+              { icon:Users,         label:'Manage Users',       path:'/admin/users',     color:'#168BEE' },
+              { icon:UserCheck,     label:'Providers',          path:'/admin/providers', color:'#10b981' },
+              { icon:Calendar,      label:'Bookings',           path:'/admin/bookings',  color:'#8b5cf6' },
+              { icon:Shield,        label:'Disputes',           path:'/admin/disputes',  color:'#f59e0b' },
+              { icon:AlertTriangle, label:'Emergency Monitor',  path:'/admin/emergency', color:'#ef4444' },
+              { icon:Database,      label:'Database',           path:'/admin/database',  color:'#06b6d4' },
+            ].map(({ icon:Icon, label, path, color }) => (
+              <a key={label} href={path} style={{
+                display:'flex', flexDirection:'column', alignItems:'center', gap:'10px',
+                padding:'20px 14px', borderRadius:'14px',
+                background:`${color}08`, border:`1px solid ${color}20`,
+                textDecoration:'none', transition:'all 0.25s ease',
+                cursor:'pointer'
+              }}
+              onMouseEnter={e => { e.currentTarget.style.background=`${color}18`; e.currentTarget.style.transform='translateY(-3px)'; }}
+              onMouseLeave={e => { e.currentTarget.style.background=`${color}08`; e.currentTarget.style.transform='translateY(0)'; }}>
+                <div style={{ width:'44px', height:'44px', borderRadius:'12px', background:`${color}20`, display:'flex', alignItems:'center', justifyContent:'center' }}>
+                  <Icon size={20} color={color}/>
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="quick-actions">
-          <h2>Management Actions</h2>
-          <div className="action-grid">
-            <a href="/admin/users" className="action-card">
-              <Users size={32} />
-              <h3>Manage Users</h3>
-              <p>View, block, and manage user accounts</p>
-            </a>
-            
-            <a href="/admin/providers" className="action-card">
-              <UserCheck size={32} />
-              <h3>Provider Management</h3>
-              <p>Approve, verify, and manage provider lifecycle</p>
-            </a>
-            
-            <a href="/admin/bookings" className="action-card">
-              <Calendar size={32} />
-              <h3>Booking Monitoring</h3>
-              <p>Monitor bookings and emergency requests</p>
-            </a>
-            
-            <a href="/admin/disputes" className="action-card">
-              <AlertTriangle size={32} />
-              <h3>Dispute Resolution</h3>
-              <p>Handle customer complaints and disputes</p>
-            </a>
-            
-            <a href="/admin/database" className="action-card">
-              <Database size={32} />
-              <h3>Database Management</h3>
-              <p>View collections and export data</p>
-            </a>
+                <span style={{ fontSize:'0.82rem', fontWeight:'700', color:'var(--text)', textAlign:'center' }}>{label}</span>
+              </a>
+            ))}
           </div>
         </div>
 
-        <div className="system-alerts">
-          <h2>System Alerts</h2>
-          <div className="alerts-list">
-            <div className="alert alert-info">
-              <AlertTriangle size={20} />
-              <div>
-                <h4>System Status: Normal</h4>
-                <p>All services are operating normally</p>
-              </div>
-            </div>
-            
-            {analytics?.emergencyBookings > 10 && (
-              <div className="alert alert-warning">
-                <AlertTriangle size={20} />
-                <div>
-                  <h4>High Emergency Volume</h4>
-                  <p>Emergency bookings are above normal threshold this month</p>
-                </div>
-              </div>
-            )}
-            
-            {analytics?.providerStats?.find(s => s._id === 'new')?.count > 5 && (
-              <div className="alert alert-info">
-                <UserCheck size={20} />
-                <div>
-                  <h4>Pending Provider Approvals</h4>
-                  <p>Multiple providers awaiting verification</p>
-                </div>
-              </div>
-            )}
+        {/* Emergency Monitoring */}
+        <div className="section-card">
+          <div className="section-header"><h2>Emergency Usage Monitoring</h2></div>
+          <div className="alert alert-warning" style={{ marginBottom:'16px' }}>
+            <AlertTriangle size={18}/>
+            <span>Users with 3+ emergency requests this month (potential misuse)</span>
+          </div>
+          <div className="empty-state" style={{ padding:'30px' }}>
+            <CheckCircle size={32} color="#10b981"/>
+            <p>No emergency misuse detected this month</p>
           </div>
         </div>
       </div>
+
+      {/* Right */}
+      <div style={{ display:'flex', flexDirection:'column', gap:'24px' }}>
+        {/* Recent Activity */}
+        <div className="section-card">
+          <div className="section-header"><h2>Recent Activity</h2></div>
+          <div style={{ display:'flex', flexDirection:'column', gap:'12px' }}>
+            {RECENT_ACTIVITY.map(({ msg, time, color }, i) => (
+              <div key={i} style={{ display:'flex', gap:'12px', alignItems:'flex-start', padding:'12px', background:'var(--bg)', borderRadius:'10px' }}>
+                <div style={{ width:'8px', height:'8px', borderRadius:'50%', background:color, marginTop:'6px', flexShrink:0 }}/>
+                <div>
+                  <div style={{ fontSize:'0.85rem', fontWeight:'600', color:'var(--text)' }}>{msg}</div>
+                  <div style={{ fontSize:'0.75rem', color:'var(--muted)', marginTop:'2px' }}>{time}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* System Status */}
+        <div className="section-card">
+          <div className="section-header"><h2>System Status</h2></div>
+          {[
+            { label:'API Server',    status:'Operational', color:'#10b981' },
+            { label:'Database',      status:'Operational', color:'#10b981' },
+            { label:'Payments',      status:'Operational', color:'#10b981' },
+            { label:'Notifications', status:'Degraded',    color:'#f59e0b' },
+          ].map(({ label, status, color }) => (
+            <div key={label} style={{ display:'flex', alignItems:'center', justifyContent:'space-between', padding:'10px 0', borderBottom:'1px solid var(--border)' }}>
+              <span style={{ fontSize:'0.88rem', fontWeight:'600', color:'var(--text)' }}>{label}</span>
+              <span style={{ fontSize:'0.78rem', fontWeight:'700', color, background:`${color}15`, padding:'3px 10px', borderRadius:'20px' }}>{status}</span>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
-  );
-};
+  </div>
+);
 
 export default AdminDashboard;

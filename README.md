@@ -1,79 +1,195 @@
-# Household Services Platform
+# FixKaro – Household Services Marketplace
 
-A full-stack, comprehensive platform designed to bridge the gap between customers needing household services (plumbing, electrical work, cleaning, etc.) and verified service providers. The platform supports standard bookings as well as an emergency assignment system for critical situations.
-
-## 🛠️ Technology Stack
-
-### Frontend
-* **Core Framework**: React.js 18
-* **Build Tool**: Vite
-* **Routing**: React Router DOM v6
-* **Icons**: Lucide React
-* **Styling**: Vanilla CSS / Modules with responsive design
-
-### Backend
-* **Runtime Environment**: Node.js
-* **Framework**: Express.js
-* **Authentication**: JWT (JSON Web Tokens) with Bcrypt for secure password hashing
-* **Database**: PostgreSQL (Migrated from MongoDB)
-* **ORM**: Prisma Client v7
-* **Payment Gateway**: Razorpay Integration (Includes Dev/Mock modes)
-* **Email Service**: Nodemailer (For OTP validation and account recovery)
-* **File Uploads**: Multer (For Profile pictures and KYC documents)
+React 18 + Vite frontend connected to Spring Boot 3.2 + MySQL backend.
 
 ---
 
-## 🏗️ Architecture & Core Models
+## Project Structure
 
-The backend interacts with the PostgreSQL database through Prisma using the following core models:
-
-1. **User Model**: Handles Customers, Providers, and Admins. Contains fields for authentication, KYC verification, emergency eligibility mapping, and stats.
-2. **Booking Model**: Handles standard and emergency job lifecycle from `pending` -> `assigned` -> `in_progress` -> `completed`.
-3. **KycDocument Model**: Used for validating service providers.
-4. **AuditLog Model**: Used for tracking sensitive actions for administrative observation and security.
-
----
-
-## ⚙️ Core Modules & Functions
-
-### 1. Authentication Module (`/api/auth`)
-* `POST /register`: Registers a new user and sends a 6-digit OTP via Nodemailer.
-* `POST /verify-otp`: Validates the registration OTP and activates the account.
-* `POST /login`: Authenticates the user with Bcrypt password comparison. Also supports unverified account handling by resending OTPs.
-* `POST /forgot-password` & `/verify-reset-otp` & `/reset-password`: Implements a secure 3-step password recovery flow using OTP and strict time-based token expirations.
-
-### 2. Booking Module (`/api/bookings`)
-* `POST /`: Creates a new booking. For **critical** priority jobs, restricts users to 3 emergency bookings per month and forces proof-of-emergency uploads.
-* `GET /available`: Fetches open jobs for available providers. Restricts emergency jobs strictly to `emergencyEligible` providers.
-* `POST /:id/accept`: Provider accepts a job. System tracks `currentJob` logic so one provider cannot accept multiple overlapping jobs. Generates a physical Start-OTP for the customer.
-* `POST /:id/start`: Validates the physical OTP between the provider and customer to mark the job as `in_progress`.
-* `POST /:id/complete`: Marks the job complete. Checks if the provider has completed enough high-rated jobs to achieve `emergency_eligible` status via an automated algorithm.
-* `POST /:id/rate`: Handles customer feedback and immediately adjusts the provider's `averageRating`.
-
-### 3. Payment Module (`/api/payments`)
-* `POST /create-order`: Coordinates with the Razorpay API to generate a unique `rzp_order_id` in paise constraints.
-* `POST /verify`: Uses HMAC-SHA256 crypto to cryptographically verify Razorpay Webhook/Verification signatures (`razorpayOrderId` | `razorpayPaymentId`). Moves the booking status to `paid` upon success. 
-
-### 4. Admin Analytics Module (`/api/admin`)
-* `GET /analytics`: Aggregation pipelines combining Prisma endpoints to track `monthlyRevenue`, total users, and active provider ratios.
-* `PATCH /providers/:id/kyc`: Administrator route to manually approve/reject compliance documents and trigger verification phases.
-* `GET /emergency-monitoring`: Monitors frequent emergency abusers via dynamic Prisma aggregation querying.
-
-### 5. Provider Management (`/api/providers`)
-* `GET /dashboard`: Fetches the live portal containing current earnings pipeline, recent jobs, and total completed quotas.
-* `POST /kyc`: Securely handles KYC document array states.
+```
+household_service/
+├── frontend/household/     ← React 18 + Vite
+└── backend/                ← Spring Boot 3.2 + MySQL
+```
 
 ---
 
-## 🚀 Intelligent Logic & Algorithms Implementations
-* **Mongoose-to-Prisma Wrapping Architecture**: Complex database migration architecture mapping Prisma output constraints backwards to support legacy `.find()`, `.aggregate()`, and `.findById()` Mongoose routes natively without touching the core frontend APIs.
-* **Emergency Auto-Assign Algorithm**: Evaluates providers based on physical availability, mathematical priority scores (Weighted average rating * 0.5 + completed jobs threshold + proximity simulation), distributing emergency bookings autonomously to the highest-scoring provider.
+## Prerequisites
+
+- Java 21 (JDK)
+- Maven 3.9+
+- MySQL 8.x
+- Node.js 18+
 
 ---
 
-## 🏃🏽‍♂️ How to Run
+## Phase 1 – MySQL Setup (PowerShell / MySQL CLI)
 
-1. **Install Dependencies**: Run `npm install` in both `backend` and `frontend/household`.
-2. **Database Schema**: Execute `npx prisma db push` in `backend` to sync PostgreSQL tables.
-3. **Start Backend**: Navigate to `backend` and run `npm run dev` (Runs on `http://localhost:5000`).
-4. **Start Frontend**: Navigate to `frontend/household` and run `npm run dev` (Runs on `http://localhost:5173`).
+```sql
+-- Run in MySQL as root
+CREATE DATABASE fixkaro_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- Create dedicated app user (recommended)
+CREATE USER 'fixkaro_app'@'localhost' IDENTIFIED BY 'YOUR_SECURE_PASSWORD';
+GRANT ALL PRIVILEGES ON fixkaro_db.* TO 'fixkaro_app'@'localhost';
+FLUSH PRIVILEGES;
+```
+
+---
+
+## Phase 2 – Backend Setup
+
+```powershell
+cd household_service\backend
+
+# Copy and edit environment file
+copy .env.example .env
+# Edit .env with your DB credentials and JWT secret
+
+# Build
+mvn clean package -DskipTests
+
+# Run tests
+mvn test
+
+# Start backend
+mvn spring-boot:run
+```
+
+Backend runs at: http://localhost:8081
+
+Health check: http://localhost:8081/actuator/health
+
+Flyway will automatically create all tables on first run.
+
+---
+
+## Phase 3 – Frontend Setup
+
+```powershell
+cd household_service\frontend\household
+
+npm install
+
+npm run dev
+```
+
+Frontend runs at: http://localhost:5173
+
+The Vite proxy forwards all `/api/*` calls to `http://localhost:8081`.
+
+---
+
+## Authentication Modes
+
+### Real Mode (Spring Boot connected)
+1. Go to http://localhost:5173/register
+2. Register as Customer or Provider
+3. Enter the OTP shown in backend console logs (dev mode)
+4. Login at http://localhost:5173/login
+
+### Demo Mode (no backend required)
+1. Go to http://localhost:5173
+2. Click "Enter as Customer / Provider / Admin"
+3. Uses mock data — no real API calls
+
+---
+
+## API Endpoints
+
+### Auth
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | /api/auth/register | Register customer or provider |
+| POST | /api/auth/login | Login |
+| POST | /api/auth/verify-otp | Verify OTP |
+| GET | /api/auth/me | Get current user |
+| POST | /api/auth/logout | Logout |
+| POST | /api/auth/forgot-password | Request password reset OTP |
+| POST | /api/auth/verify-reset-otp | Verify reset OTP |
+| POST | /api/auth/reset-password | Set new password |
+
+### Customer
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | /api/customers/profile | Get profile |
+| PUT | /api/customers/profile | Update profile |
+| GET | /api/customers/dashboard | Dashboard stats |
+| GET | /api/customers/notifications | Notifications |
+| PATCH | /api/customers/notifications/{id}/read | Mark read |
+
+### Bookings
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | /api/bookings | Create booking |
+| GET | /api/bookings/my-bookings | Customer's bookings |
+| GET | /api/bookings/{id} | Get booking |
+| POST | /api/bookings/{id}/cancel | Cancel |
+| POST | /api/bookings/{id}/rate | Rate provider |
+| POST | /api/bookings/{id}/accept | Provider accepts |
+| POST | /api/bookings/{id}/start | Provider starts (OTP) |
+| POST | /api/bookings/{id}/complete | Provider completes |
+
+### Payments
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | /api/payments/create-order | Create Razorpay order |
+| POST | /api/payments/verify | Verify payment |
+| GET | /api/payments/{bookingId} | Get payment info |
+
+### Provider
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | /api/providers/dashboard | Dashboard |
+| GET | /api/providers/available-jobs | Available jobs |
+| GET | /api/providers/jobs | My jobs |
+| PATCH | /api/providers/availability | Toggle availability |
+| PATCH | /api/providers/skills | Update skills |
+| POST | /api/providers/kyc | Upload KYC |
+
+### Admin
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | /api/admin/dashboard | Analytics |
+| GET | /api/admin/users | All users |
+| GET | /api/admin/bookings | All bookings |
+| PATCH | /api/admin/users/{id}/block | Block/unblock user |
+| PATCH | /api/admin/providers/{id}/{action} | Provider lifecycle |
+| GET | /api/admin/audit-logs | Audit trail |
+
+---
+
+## Razorpay Integration
+
+- Leave `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` empty in `.env` for **dev/mock mode**
+- PaymentModal automatically detects dev mode and simulates payment
+- For real payments: add your Razorpay test keys to `.env`
+
+---
+
+## Environment Variables (.env)
+
+```
+DB_URL=jdbc:mysql://localhost:3306/fixkaro_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+DB_USERNAME=root
+DB_PASSWORD=your_password
+
+JWT_SECRET=your-long-random-secret-at-least-32-chars
+JWT_EXPIRATION=86400000
+
+SERVER_PORT=8081
+
+RAZORPAY_KEY_ID=
+RAZORPAY_KEY_SECRET=
+```
+
+---
+
+## Database Tables (created by Flyway)
+
+- `users` — customers, providers, admins
+- `bookings` — all service bookings
+- `payments` — Razorpay payment records
+- `kyc_documents` — provider KYC
+- `notifications` — user notifications
+- `audit_logs` — admin action trail

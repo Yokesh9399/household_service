@@ -4,9 +4,13 @@ import { useNavigate, Link } from 'react-router-dom';
 import './Auth.css';
 
 const Login = () => {
+  const locationState = window.history.state?.usr;
   const [formData, setFormData] = useState({ email: '', password: '' });
-  const [otpData, setOtpData] = useState({ otp: '', userId: '' });
-  const [showOTP, setShowOTP] = useState(false);
+  const [otpData, setOtpData] = useState({
+    otp: localStorage.getItem('pending_otp') || '',
+    userId: localStorage.getItem('pending_userId') || ''
+  });
+  const [showOTP, setShowOTP] = useState(!!(locationState?.requiresOTP || localStorage.getItem('pending_userId')));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   
@@ -22,7 +26,9 @@ const Login = () => {
       const result = await login(formData.email, formData.password);
       
       if (result.requiresOTP) {
-        setOtpData({ ...otpData, userId: result.userId });
+        localStorage.setItem('pending_otp', result.otp);
+        localStorage.setItem('pending_userId', result.userId);
+        setOtpData({ otp: result.otp, userId: result.userId });
         setShowOTP(true);
       } else {
         navigate('/dashboard');
@@ -41,6 +47,8 @@ const Login = () => {
 
     try {
       await verifyOTP(otpData.userId, otpData.otp);
+      localStorage.removeItem('pending_otp');
+      localStorage.removeItem('pending_userId');
       navigate('/dashboard');
     } catch (error) {
       setError(error.response?.data?.message || 'OTP verification failed');
@@ -62,7 +70,7 @@ const Login = () => {
           <div className="auth-card">
             <h2>Verify OTP</h2>
             <p style={{ color: '#6b7280', marginBottom: '20px' }}>
-              📧 Check your email <strong>{formData.email}</strong> for the 6-digit OTP
+              🔑 Your OTP is pre-filled below (stored in localStorage)
             </p>
             
             <form onSubmit={handleOTPVerify}>

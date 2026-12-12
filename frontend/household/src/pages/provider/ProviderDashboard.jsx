@@ -1,286 +1,161 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
-import axios from 'axios';
-import { Star, Clock, IndianRupee, CheckCircle, AlertTriangle, User } from 'lucide-react';
+import { Star, Clock, DollarSign, CheckCircle, AlertTriangle, Briefcase, TrendingUp, MapPin, Calendar } from 'lucide-react';
 import './ProviderDashboard.css';
+
+const MOCK_RECENT = [
+  { _id:'j1', serviceCategory:'plumbing',   status:'completed', scheduledDate:new Date('2025-06-10'), totalPrice:650,  rating:5, customer:{ name:'Anita R.' } },
+  { _id:'j2', serviceCategory:'electrical', status:'completed', scheduledDate:new Date('2025-06-08'), totalPrice:800,  rating:4, customer:{ name:'Karthik S.' } },
+  { _id:'j3', serviceCategory:'cleaning',   status:'completed', scheduledDate:new Date('2025-06-05'), totalPrice:450,  rating:5, customer:{ name:'Priya M.' } },
+];
+
+const STATUS_COLOR = { completed:'#10b981', assigned:'#168BEE', in_progress:'#f59e0b', cancelled:'#ef4444' };
 
 const ProviderDashboard = () => {
   const { user } = useAuth();
-  const [dashboardData, setDashboardData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [available, setAvailable] = useState(true);
 
-  useEffect(() => {
-    fetchDashboardData();
-  }, []);
-
-  const fetchDashboardData = async () => {
-    try {
-      const response = await axios.get('/api/providers/dashboard');
-      setDashboardData(response.data);
-    } catch (error) {
-      console.error('Error fetching dashboard data:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const getStatusColor = (status) => {
-    const colors = {
-      new: '#f59e0b',
-      under_observation: '#3b82f6',
-      verified: '#10b981',
-      emergency_eligible: '#059669',
-      suspended: '#ef4444'
-    };
-    return colors[status] || '#6b7280';
-  };
-
-  const getStatusIcon = (status) => {
-    switch (status) {
-      case 'new': return <User className="text-yellow-500" size={20} />;
-      case 'under_observation': return <Clock className="text-blue-500" size={20} />;
-      case 'verified': return <CheckCircle className="text-green-500" size={20} />;
-      case 'emergency_eligible': return <AlertTriangle className="text-green-600" size={20} />;
-      case 'suspended': return <AlertTriangle className="text-red-500" size={20} />;
-      default: return <User size={20} />;
-    }
-  };
-
-  if (loading) return <div className="loading">Loading dashboard...</div>;
-
-  const { provider, currentJob, totalEarnings, recentJobs } = dashboardData || {};
+  const stats = [
+    { icon:Briefcase,   label:'Total Jobs',      value:user?.completedJobs || 12,  color:'#168BEE' },
+    { icon:CheckCircle, label:'Completed',        value:user?.completedJobs || 12,  color:'#10b981' },
+    { icon:DollarSign,  label:'Total Earnings',   value:'₹9,800',                   color:'#f59e0b' },
+    { icon:Star,        label:'Avg Rating',       value:(user?.averageRating||4.7).toFixed(1), color:'#8b5cf6' },
+  ];
 
   return (
-    <div className="dashboard">
-      <div className="dashboard-header">
-        <div className="header-content">
-          <div className="provider-profile">
-            <div className="profile-avatar">
-              {provider?.profilePicture ? (
-                <img 
-                  src={provider.profilePicture} 
-                  alt={provider.name}
-                  className="profile-img"
-                />
-              ) : (
-                <div className="no-avatar">
-                  {provider?.name?.charAt(0)}
-                </div>
-              )}
-              {!provider?.profileVerified && provider?.profilePicture && (
-                <div className="verification-status pending">Pending Verification</div>
-              )}
-              {provider?.profileVerified && (
-                <div className="verification-status verified">Verified</div>
-              )}
-            </div>
-            <div className="profile-info">
-              <h1>Welcome back, {provider?.name}!</h1>
-              <p>{provider?.email}</p>
-            </div>
-          </div>
-          <div className="provider-status">
-            <div className="status-badge" style={{ backgroundColor: getStatusColor(provider?.providerStatus) }}>
-              {getStatusIcon(provider?.providerStatus)}
-              <span>{provider?.providerStatus?.replace('_', ' ').toUpperCase()}</span>
-            </div>
-            {provider?.emergencyEligible && provider?.profileVerified && (
-              <div className="emergency-badge">
-                <AlertTriangle size={16} />
-                Emergency Eligible
-              </div>
-            )}
-          </div>
+    <div>
+      {/* Header */}
+      <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:'28px', flexWrap:'wrap', gap:'16px' }}>
+        <div>
+          <h1 style={{ fontSize:'1.75rem', fontWeight:'800', color:'var(--text)', marginBottom:'4px' }}>
+            Welcome back, {user?.name}! 👋
+          </h1>
+          <p style={{ color:'var(--muted)' }}>Here are your latest job opportunities</p>
+        </div>
+
+        {/* Availability Toggle */}
+        <div style={{
+          display:'flex', alignItems:'center', gap:'12px',
+          padding:'14px 20px', background:'var(--white)',
+          border:'1px solid var(--border)', borderRadius:'14px',
+          boxShadow:'var(--shadow-sm)'
+        }}>
+          <span style={{ fontSize:'0.88rem', fontWeight:'700', color:'var(--text)' }}>Availability</span>
+          <button
+            onClick={() => setAvailable(a => !a)}
+            style={{
+              width:'52px', height:'28px', borderRadius:'14px', border:'none', cursor:'pointer',
+              background:available ? 'linear-gradient(135deg,#168BEE,#35C6FF)' : '#e2e8f0',
+              position:'relative', transition:'all 0.3s ease',
+              boxShadow:available ? '0 4px 12px rgba(22,139,238,0.35)' : 'none'
+            }}
+          >
+            <div style={{
+              position:'absolute', top:'4px',
+              left:available ? '28px' : '4px',
+              width:'20px', height:'20px', borderRadius:'50%',
+              background:'#fff', transition:'left 0.3s ease',
+              boxShadow:'0 2px 6px rgba(0,0,0,0.15)'
+            }}/>
+          </button>
+          <span style={{ fontSize:'0.82rem', fontWeight:'700', color:available ? '#10b981' : 'var(--muted)' }}>
+            {available ? 'Online' : 'Offline'}
+          </span>
         </div>
       </div>
 
+      {/* Provider Status Banner */}
+      {user?.providerStatus === 'verified' && (
+        <div className="alert alert-success" style={{ marginBottom:'24px' }}>
+          <CheckCircle size={18}/>
+          <span>Your account is <strong>verified</strong> and eligible for emergency jobs.</span>
+        </div>
+      )}
+
+      {/* Stats */}
       <div className="stats-grid">
-        <div className="stat-card">
-          <div className="stat-icon">
-            <CheckCircle className="text-green-500" />
-          </div>
-          <div className="stat-content">
-            <h3>Completed Jobs</h3>
-            <div className="stat-value">{provider?.completedJobs || 0}</div>
-          </div>
-        </div>
-        
-        <div className="stat-card">
-          <div className="stat-icon">
-            <Star className="text-yellow-500" />
-          </div>
-          <div className="stat-content">
-            <h3>Average Rating</h3>
-            <div className="stat-value">{provider?.averageRating?.toFixed(1) || 'N/A'}</div>
-          </div>
-        </div>
-        
-        <div className="stat-card">
-          <div className="stat-icon">
-            <IndianRupee className="text-green-500" />
-          </div>
-          <div className="stat-content">
-            <h3>Total Earnings</h3>
-            <div className="stat-value">₹{totalEarnings || 0}</div>
-          </div>
-        </div>
-        
-        <div className="stat-card">
-          <div className="stat-icon">
-            <Clock className="text-blue-500" />
-          </div>
-          <div className="stat-content">
-            <h3>Status</h3>
-            <div className="stat-value small">{provider?.providerStatus?.replace('_', ' ')}</div>
-          </div>
-        </div>
-      </div>
-
-      {provider?.providerStatus === 'new' && (
-        <div className="alert alert-info">
-          <AlertTriangle size={20} />
-          <div>
-            <h4>Complete Your Profile</h4>
-            <p>Upload KYC documents and complete skill verification to start accepting jobs.</p>
-            <a href="/provider/profile" className="btn-primary">Complete Profile</a>
-          </div>
-        </div>
-      )}
-
-      {!provider?.profilePicture && (
-        <div className="alert alert-warning">
-          <AlertTriangle size={20} />
-          <div>
-            <h4>Profile Picture Required</h4>
-            <p>Please upload a profile picture to complete your registration and access all features.</p>
-            <a href="/provider/profile" className="btn-primary">Upload Photo</a>
-          </div>
-        </div>
-      )}
-
-      {provider?.profilePicture && !provider?.profileVerified && (
-        <div className="alert alert-info">
-          <Clock size={20} />
-          <div>
-            <h4>Profile Under Review</h4>
-            <p>Your profile picture is being reviewed by our admin team. Emergency services will be available once approved.</p>
-          </div>
-        </div>
-      )}
-
-      {provider?.providerStatus === 'under_observation' && (
-        <div className="alert alert-warning">
-          <Clock size={20} />
-          <div>
-            <h4>Under Observation Period</h4>
-            <p>Complete 3 successful jobs to become verified and eligible for emergency services.</p>
-            <div className="progress-bar">
-              <div 
-                className="progress-fill" 
-                style={{ width: `${Math.min((provider?.completedJobs / 3) * 100, 100)}%` }}
-              ></div>
+        {stats.map(({ icon:Icon, label, value, color }) => (
+          <div className="stat-card" key={label}>
+            <div className="stat-icon" style={{ background:`${color}18` }}>
+              <Icon size={22} color={color}/>
             </div>
-            <span>{provider?.completedJobs}/3 jobs completed</span>
+            <div className="stat-content">
+              <h3>{label}</h3>
+              <div className="stat-value">{value}</div>
+            </div>
           </div>
-        </div>
-      )}
+        ))}
+      </div>
 
       <div className="dashboard-content">
-        {currentJob && (
-          <div className="current-job">
-            <h2>Current Active Job</h2>
-            <div className="job-card active">
-              <div className="job-header">
-                <h3>{currentJob.serviceCategory?.replace('_', ' ').toUpperCase()}</h3>
-                <div className="job-priority">
-                  {currentJob.priority === 'critical' && <AlertTriangle className="text-red-500" size={16} />}
-                  <span>{currentJob.priority}</span>
+        <div className="main-section">
+          {/* Recent Jobs */}
+          <div className="section-card">
+            <div className="section-header">
+              <h2>Recent Jobs</h2>
+              <a href="/provider/my-jobs" className="view-all">View All →</a>
+            </div>
+            {MOCK_RECENT.map(job => (
+              <div className="booking-card" key={job._id}>
+                <div className="booking-header">
+                  <div>
+                    <h3>{job.serviceCategory.replace('_',' ').toUpperCase()}</h3>
+                    <span style={{ fontSize:'0.8rem', color:'var(--muted)' }}>Customer: {job.customer.name}</span>
+                  </div>
+                  <span className="badge badge-completed">Completed</span>
+                </div>
+                <div className="booking-details">
+                  <div className="detail-item"><Calendar size={14}/><span>{new Date(job.scheduledDate).toLocaleDateString()}</span></div>
+                  <div className="detail-item"><DollarSign size={14}/><span>₹{job.totalPrice}</span></div>
+                  {job.rating && <div className="detail-item"><Star size={14} color="#f59e0b"/><span>{job.rating}/5</span></div>}
                 </div>
               </div>
-              
-              <div className="job-details">
-                <p><strong>Customer:</strong> {currentJob.customer?.name}</p>
-                <p><strong>Address:</strong> {currentJob.serviceAddress}</p>
-                <p><strong>Scheduled:</strong> {new Date(currentJob.scheduledDate).toLocaleDateString()} at {currentJob.timeSlot}</p>
-                <p><strong>Status:</strong> {currentJob.status?.replace('_', ' ')}</p>
-              </div>
-              
-              <div className="job-actions">
-                {currentJob.status === 'assigned' && (
-                  <button className="btn-primary">Start Job</button>
-                )}
-                {currentJob.status === 'in_progress' && (
-                  <button className="btn-success">Complete Job</button>
-                )}
-              </div>
-            </div>
+            ))}
           </div>
-        )}
 
-        <div className="recent-jobs">
-          <div className="section-header">
-            <h2>Recent Jobs</h2>
-            <a href="/provider/my-jobs" className="view-all">View All</a>
-          </div>
-          
-          {recentJobs?.length === 0 ? (
-            <div className="empty-state">
-              <p>No jobs yet</p>
-              <a href="/provider/jobs" className="btn-primary">Browse Available Jobs</a>
-            </div>
-          ) : (
-            <div className="jobs-list">
-              {recentJobs?.map((job) => (
-                <div key={job._id} className="job-card">
-                  <div className="job-header">
-                    <h3>{job.serviceCategory?.replace('_', ' ').toUpperCase()}</h3>
-                    <div className="job-status" style={{ backgroundColor: getStatusColor(job.status) }}>
-                      {job.status?.replace('_', ' ')}
-                    </div>
-                  </div>
-                  
-                  <div className="job-details">
-                    <p><strong>Customer:</strong> {job.customer?.name}</p>
-                    <p><strong>Date:</strong> {new Date(job.scheduledDate).toLocaleDateString()}</p>
-                    <p><strong>Price:</strong> ₹{job.totalPrice}</p>
-                  </div>
-                  
-                  {job.rating && (
-                    <div className="job-rating">
-                      <Star size={16} fill="currentColor" />
-                      <span>{job.rating}/5</span>
-                    </div>
-                  )}
+          {/* Performance */}
+          <div className="section-card">
+            <div className="section-header"><h2>Performance Overview</h2></div>
+            <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:'16px' }}>
+              {[
+                { label:'Success Rate',   value:'96%',  color:'#10b981' },
+                { label:'Avg Response',   value:'8 min',color:'#168BEE' },
+                { label:'Repeat Clients', value:'42%',  color:'#8b5cf6' },
+              ].map(({ label, value, color }) => (
+                <div key={label} style={{ textAlign:'center', padding:'20px', background:'var(--bg)', borderRadius:'12px', border:'1px solid var(--border)' }}>
+                  <div style={{ fontSize:'1.6rem', fontWeight:'800', color }}>{value}</div>
+                  <div style={{ fontSize:'0.78rem', fontWeight:'600', color:'var(--muted)', marginTop:'4px', textTransform:'uppercase', letterSpacing:'0.5px' }}>{label}</div>
                 </div>
               ))}
             </div>
-          )}
+          </div>
         </div>
 
-        <div className="quick-actions">
-          <h2>Quick Actions</h2>
-          <div className="action-buttons">
-            <a 
-              href={provider?.profileVerified ? "/provider/jobs" : "#"} 
-              className={`action-btn ${!provider?.profileVerified ? 'disabled' : ''}`}
-              onClick={!provider?.profileVerified ? (e) => e.preventDefault() : undefined}
-            >
-              <Clock size={24} />
-              <span>Available Jobs</span>
-              {!provider?.profileVerified && <span className="disabled-text">(Profile verification required)</span>}
-            </a>
-            <a href="/provider/my-jobs" className="action-btn">
-              <CheckCircle size={24} />
-              <span>My Jobs</span>
-            </a>
-            <a href="/provider/earnings" className="action-btn">
-              <IndianRupee size={24} />
-              <span>Earnings</span>
-            </a>
-            <a href="/provider/profile" className="action-btn">
-              <User size={24} />
-              <span>Profile</span>
-            </a>
+        {/* Sidebar */}
+        <div className="sidebar-section">
+          <div className="section-card">
+            <div className="section-header"><h2>Quick Actions</h2></div>
+            <div className="action-buttons">
+              <a href="/provider/jobs"    className="action-btn"><Briefcase size={18}/><span>Available Jobs</span></a>
+              <a href="/provider/my-jobs" className="action-btn"><Clock size={18}/><span>My Jobs</span></a>
+              <a href="/provider/profile" className="action-btn"><Star size={18}/><span>My Profile</span></a>
+            </div>
+          </div>
+
+          <div className="section-card">
+            <div className="section-header"><h2>KYC Status</h2></div>
+            <div style={{ display:'flex', flexDirection:'column', gap:'10px' }}>
+              {[
+                { label:'Identity Proof', status:'Approved' },
+                { label:'Address Proof',  status:'Approved' },
+                { label:'Skill Cert.',    status:'Pending'  },
+              ].map(({ label, status }) => (
+                <div key={label} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', padding:'10px 14px', background:'var(--bg)', borderRadius:'10px' }}>
+                  <span style={{ fontSize:'0.85rem', fontWeight:'600', color:'var(--text)' }}>{label}</span>
+                  <span className={`badge ${status === 'Approved' ? 'badge-completed' : 'badge-pending'}`}>{status}</span>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </div>

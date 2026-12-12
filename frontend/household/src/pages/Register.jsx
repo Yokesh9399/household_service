@@ -66,27 +66,11 @@ const Register = () => {
 
     try {
       const { confirmPassword, ...registerData } = formData;
-      
-      // First register the user with JSON data
       const response = await register(registerData);
-      
-      // If there's a profile picture and registration was successful, upload it separately
-      if (profilePicture && response.userId) {
-        const formDataToSend = new FormData();
-        formDataToSend.append('profilePicture', profilePicture);
-        formDataToSend.append('userId', response.userId);
-        
-        try {
-          await axios.post('/api/auth/upload-profile', formDataToSend, {
-            headers: { 'Content-Type': 'multipart/form-data' }
-          });
-        } catch (uploadError) {
-          console.warn('Profile picture upload failed:', uploadError);
-        }
-      }
-      navigate('/login', { 
-        state: { message: 'Registration successful! Please check your email for OTP.' }
-      });
+
+      localStorage.setItem('pending_otp', response.otp);
+      localStorage.setItem('pending_userId', response.userId);
+      navigate('/login', { state: { requiresOTP: true, userId: response.userId } });
     } catch (error) {
       setError(error.response?.data?.message || 'Registration failed');
     } finally {
